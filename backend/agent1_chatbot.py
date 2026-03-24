@@ -9,10 +9,12 @@ import chromadb
 from chromadb.config import Settings
 from langchain.text_splitter import RecursiveCharacterTextSplitter
 from langchain_community.embeddings import HuggingFaceEmbeddings
-import google.generativeai as genai
 from dotenv import load_dotenv
 import json
 import warnings
+import requests
+import pandas as pd
+from datetime import datetime, timedelta
 
 warnings.filterwarnings('ignore', category=FutureWarning)
 warnings.filterwarnings('ignore', category=DeprecationWarning)
@@ -26,9 +28,12 @@ class TelecomAdvisorAgent:
     Answers telecom diagnostic questions using RAG
     """
     
-    def __init__(self, knowledge_base_path='../knowledge_base/telecom_causes_solutions.txt'):
+    def __init__(self, knowledge_base_path='../knowledge_base/telecom_causes_solutions.txt', 
+                 data_path='../data/processed/network_kpis_full.csv'):
         self.knowledge_base_path = knowledge_base_path
+        self.data_path = data_path
         self.collection_name = "telecom_knowledge"
+        self.df = None
         
         self.chroma_client = chromadb.Client(Settings(
             persist_directory="../data/chroma_db",
@@ -40,17 +45,124 @@ class TelecomAdvisorAgent:
             model_kwargs={'device': 'cpu'}
         )
         
+        # Check for OpenRouter API key (preferred)
+        openrouter_api_key = os.getenv('OPENROUTER_API_KEY')
         gemini_api_key = os.getenv('GEMINI_API_KEY')
-        if gemini_api_key:
-            genai.configure(api_key=gemini_api_key)
-            self.model = genai.GenerativeModel('gemini-pro')
-            print("✓ Gemini API configured")
+        
+        if openrouter_api_key:
+            self.api_key = openrouter_api_key
+            self.api_type = 'openrouter'
+            self.model_name = 'openai/gpt-4o-mini'
+            self.api_url = 'https://openrouter.ai/api/v1/chat/completions'
+            print(f"✓ OpenRouter API configured ({self.model_name})")
+        elif gemini_api_key:
+            self.api_key = gemini_api_key
+            self.api_type = 'gemini'
+            self.model_name = 'gemini-1.5-flash'
+            self.api_url = f'https://generativelanguage.googleapis.com/v1beta/models/{self.model_name}:generateContent'
+            print("✓ Gemini API configured (gemini-1.5-flash)")
         else:
-            self.model = None
-            print("⚠ GEMINI_API_KEY not found in .env file")
+            self.api_key = None
+            self.api_type = None
+            self.model_name = None
+            print("⚠ No API key found. Set OPENROUTER_API_KEY or GEMINI_API_KEY in .env file")
         
         self.collection = None
         self.is_initialized = False
+        self.load_network_data()
+    
+    def load_network_data(self):
+        """Load the actual network KPI dataset"""
+        try:
+            self.df = pd.read_csv(self.data_path)
+            self.df['timestamp'] = pd.to_datetime(self.df['timestamp'])
+            print(f"✓ Loaded network data: {len(self.df)} records from {self.df['cell_id'].nunique()} cells")
+        except Exception as e:
+            print(f"⚠ Could not load network data: {e}")
+            self.df = None
+    
+    def get_dataset_sample(self, n: int = 10, issue_type: str = None) -> str:
+        """Get sample rows from dataset"""
+        if self.df is None:
+            return ""
+        
+        if issue_type:
+            sample_df = self.df[self.df['issue_type'] == issue_type].head(n)
+        else:
+            sample_df = self.df.tail(n)
+        
+        # Select key columns for display
+        display_cols = ['timestamp', 'cell_id', 'RSRP', 'SINR', 'PRB_DL', 'throughput_DL', 
+                        'latency_ms', 'MOS', 'call_drop_rate', 'issue_type', 'severity']
+        
+        sample_df = sample_df[display_cols]
+        
+        # Convert to formatted string
+        result = f"\nSAMPLE DATA ({len(sample_df)} rows):\n"
+        result += sample_df.to_string(index=False)
+        return result
+    
+    def query_specific_issues(self, issue_type: str = None) -> str:
+        """Query specific issues from dataset"""
+        if self.df is None:
+            return ""
+        
+        if issue_type:
+            issues = self.df[self.df['issue_type'] == issue_type]
+            return f"\n{issue_type} Issues: {len(issues)} occurrences in dataset"
+        return ""
+    
+    def analyze_dataset(self) -> str:
+        """Generate analysis of the actual dataset"""
+        if self.df is None:
+            return "No dataset available for analysis."
+        
+        # Calculate statistics
+        total_records = len(self.df)
+        num_cells = self.df['cell_id'].nunique()
+        date_range = f"{self.df['timestamp'].min()} to {self.df['timestamp'].max()}"
+        
+        # Issue distribution
+        issue_dist = self.df['issue_type'].value_counts().to_dict()
+        severity_dist = self.df['severity'].value_counts().to_dict()
+        
+        # Recent issues (last 24 hours)
+        latest_time = self.df['timestamp'].max()
+        cutoff_time = latest_time - timedelta(hours=24)
+        recent_df = self.df[self.df['timestamp'] >= cutoff_time]
+        recent_issues = recent_df[recent_df['issue_type'] != 'Normal']
+        
+        # KPI averages for problem records
+        problem_cells = self.df[self.df['severity'].isin(['CRITICAL', 'HIGH'])]['cell_id'].unique()
+        problem_df = self.df[self.df['severity'].isin(['CRITICAL', 'HIGH'])]
+        
+        analysis = f"""DATASET ANALYSIS:
+Total Records: {total_records:,}
+Cells Monitored: {num_cells}
+Date Range: {date_range}
+
+ISSUE DISTRIBUTION:
+{json.dumps(issue_dist, indent=2)}
+
+SEVERITY BREAKDOWN:
+{json.dumps(severity_dist, indent=2)}
+
+RECENT 24H ISSUES: {len(recent_issues)} problems detected
+- Critical: {len(recent_df[recent_df['severity'] == 'CRITICAL'])}
+- High: {len(recent_df[recent_df['severity'] == 'HIGH'])}
+- Medium: {len(recent_df[recent_df['severity'] == 'MEDIUM'])}
+
+CELLS WITH CRITICAL/HIGH ISSUES: {len(problem_cells)} cells
+Top problem cells: {', '.join(list(problem_cells)[:5])}
+
+AVERAGE KPIs (Problem Records):
+- RSRP: {problem_df['RSRP'].mean():.1f} dBm
+- SINR: {problem_df['SINR'].mean():.1f} dB
+- PRB_DL: {problem_df['PRB_DL'].mean():.1f}%
+- Latency: {problem_df['latency_ms'].mean():.1f} ms
+- MOS: {problem_df['MOS'].mean():.2f}
+"""
+        return analysis
     
     def load_knowledge_base(self) -> str:
         """Load the telecom knowledge base"""
@@ -144,36 +256,101 @@ class TelecomAdvisorAgent:
         return []
     
     def generate_response(self, query: str, context: List[str]) -> str:
-        """Generate response using Gemini API"""
-        if not self.model:
-            return "Error: Gemini API not configured. Please add GEMINI_API_KEY to .env file."
+        """Generate response using AI API (OpenRouter or Gemini)"""
+        if not self.api_key:
+            return "Error: No API key configured. Please add OPENROUTER_API_KEY or GEMINI_API_KEY to .env file."
         
         context_text = "\n\n".join(context)
         
-        prompt = f"""You are an expert telecom network engineer assistant specializing in 4G/5G network diagnostics and optimization.
-
-CONTEXT FROM KNOWLEDGE BASE:
+        # Check if user is asking about their dataset
+        dataset_keywords = ['my data', 'dataset', 'how many', 'show me', 'statistics', 'current network', 'cells', 'top', 'rows', 'sample']
+        asking_about_data = any(keyword in query.lower() for keyword in dataset_keywords)
+        
+        # Check if asking for data rows
+        show_rows = any(word in query.lower() for word in ['top', 'rows', 'sample', 'show', 'display'])
+        
+        # Include dataset analysis if relevant
+        dataset_context = ""
+        if asking_about_data and self.df is not None:
+            dataset_context = f"\n\nACTUAL NETWORK DATA ANALYSIS:\n{self.analyze_dataset()}\n"
+            
+            # Add sample rows if requested
+            if show_rows:
+                dataset_context += f"\n{self.get_dataset_sample(n=10)}\n"
+        
+        system_prompt = """You are an expert telecom network engineer assistant specializing in 4G/5G network diagnostics and optimization. You have access to both telecom knowledge and actual network data."""
+        
+        user_prompt = f"""CONTEXT FROM KNOWLEDGE BASE:
 {context_text}
-
+{dataset_context}
 USER QUESTION:
 {query}
 
 INSTRUCTIONS:
 1. Use the provided context to answer the question accurately
-2. If the question is about network issues, identify:
+2. If asked about data/dataset, use the ACTUAL NETWORK DATA ANALYSIS section
+3. If the question is about network issues, identify:
    - The root causes
    - The relevant KPI thresholds
    - Specific actionable solutions
-3. Be concise but thorough
-4. If multiple solutions exist, prioritize them (quick wins first, then infrastructure changes)
-5. Use technical terminology but explain when necessary
-6. If the context doesn't contain the answer, say so clearly
+4. Be concise but thorough
+5. If multiple solutions exist, prioritize them (quick wins first, then infrastructure changes)
+6. Use technical terminology but explain when necessary
+7. If the context doesn't contain the answer, say so clearly
 
 ANSWER:"""
         
         try:
-            response = self.model.generate_content(prompt)
-            return response.text
+            if self.api_type == 'openrouter':
+                # OpenRouter API (OpenAI-compatible format)
+                headers = {
+                    'Authorization': f'Bearer {self.api_key}',
+                    'Content-Type': 'application/json',
+                    'HTTP-Referer': 'http://localhost:5173',
+                    'X-Title': 'QoS Buddy'
+                }
+                
+                data = {
+                    'model': self.model_name,
+                    'messages': [
+                        {'role': 'system', 'content': system_prompt},
+                        {'role': 'user', 'content': user_prompt}
+                    ],
+                    'temperature': 0.7,
+                    'max_tokens': 1000
+                }
+                
+                print(f"[DEBUG] Calling OpenRouter with model: {self.model_name}")
+                response = requests.post(self.api_url, headers=headers, json=data, timeout=30)
+                print(f"[DEBUG] Response status: {response.status_code}")
+                
+                if response.status_code != 200:
+                    print(f"[DEBUG] Response body: {response.text}")
+                
+                response.raise_for_status()
+                result = response.json()
+                return result['choices'][0]['message']['content']
+                
+            else:
+                # Gemini Direct API
+                headers = {
+                    'Content-Type': 'application/json'
+                }
+                
+                data = {
+                    'contents': [{
+                        'parts': [{'text': f"{system_prompt}\n\n{user_prompt}"}]
+                    }]
+                }
+                
+                url = f'{self.api_url}?key={self.api_key}'
+                response = requests.post(url, headers=headers, json=data, timeout=30)
+                response.raise_for_status()
+                
+                return response.json()['candidates'][0]['content']['parts'][0]['text']
+                
+        except requests.exceptions.HTTPError as e:
+            return f"HTTP Error: {e.response.status_code} - {e.response.text}"
         except Exception as e:
             return f"Error generating response: {str(e)}"
     

@@ -18,9 +18,12 @@ class TelecomDataGenerator:
         self.start_date = datetime(2026, 1, 1)
         
     def generate_timestamp(self, idx):
-        """Generate timestamps with 15-minute intervals"""
-        minutes = idx * 15
-        return self.start_date + timedelta(minutes=minutes)
+        """Generate timestamps with 15-minute intervals, ending at current time"""
+        # End at current time for recent data visibility
+        end_date = datetime.now()
+        total_duration = timedelta(minutes=idx * 15)
+        start_date = end_date - timedelta(minutes=(self.num_samples - 1) * 15)
+        return start_date + timedelta(minutes=idx * 15)
     
     def get_hour_of_day(self, timestamp):
         """Extract hour for busy hour detection"""
@@ -368,15 +371,15 @@ class TelecomDataGenerator:
     def generate_dataset(self):
         """Generate complete dataset with all scenarios"""
         
-        # Distribution of scenarios (70% normal, 30% issues)
+        # Distribution of scenarios (40% normal, 60% issues - for demo visibility)
         scenario_weights = {
-            'normal': 0.70,
-            'call_drop': 0.05,
-            'low_mos': 0.05,
-            'low_throughput': 0.06,
-            'high_latency': 0.05,
-            'session_drop': 0.04,
-            'handover_failure': 0.03,
+            'normal': 0.40,
+            'call_drop': 0.12,
+            'low_mos': 0.10,
+            'low_throughput': 0.10,
+            'high_latency': 0.12,
+            'session_drop': 0.08,
+            'handover_failure': 0.06,
             'capacity': 0.02
         }
         
@@ -440,7 +443,7 @@ class TelecomDataGenerator:
 if __name__ == "__main__":
     print("Starting Synthetic Telecom KPI Data Generation...")
     
-    generator = TelecomDataGenerator(num_samples=15000)
+    generator = TelecomDataGenerator(num_samples=20000)
     df = generator.generate_dataset()
     
     # Save to CSV

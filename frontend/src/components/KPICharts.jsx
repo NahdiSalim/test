@@ -39,17 +39,22 @@ export default function KPICharts() {
   };
 
   const COLORS = {
-    RSRP: '#3b82f6',
-    SINR: '#22c55e',
-    PRB: '#f97316',
-    Throughput: '#a855f7',
+    RSRP: '#2563eb',
+    SINR: '#10b981',
+    PRB: '#f59e0b',
+    Throughput: '#8b5cf6',
     Latency: '#ef4444',
   };
 
   if (isLoading) {
     return (
-      <div className="flex items-center justify-center h-64 text-gray-400">
-        Loading KPIs...
+      <div className="flex items-center justify-center h-64 bg-white rounded-2xl shadow-xl border border-gray-200">
+        <div className="text-center">
+          <div className="w-12 h-12 bg-blue-600 rounded-full flex items-center justify-center mx-auto mb-3">
+            <Activity className="w-6 h-6 text-white animate-pulse" />
+          </div>
+          <p className="text-gray-600 font-medium">Loading KPIs...</p>
+        </div>
       </div>
     );
   }
@@ -59,37 +64,40 @@ export default function KPICharts() {
   return (
     <div className="space-y-6">
       {/* Signal Quality Trends */}
-      <div className="bg-gray-800 p-4 rounded-lg">
-        <div className="flex items-center gap-2 mb-4">
-          <Radio className="w-5 h-5 text-blue-400" />
-          <h3 className="text-lg font-semibold text-white">
+      <div className="bg-white p-6 rounded-2xl shadow-xl border border-gray-200">
+        <div className="flex items-center gap-3 mb-5">
+          <div className="w-10 h-10 bg-gradient-to-br from-blue-500 to-blue-700 rounded-xl flex items-center justify-center shadow-md">
+            <Radio className="w-5 h-5 text-white" />
+          </div>
+          <h3 className="text-lg font-bold text-gray-800">
             Signal Quality (RSRP & SINR)
           </h3>
         </div>
-        <ResponsiveContainer width="100%" height={250}>
+        <ResponsiveContainer width="100%" height={300}>
           <LineChart data={recentData}>
-            <CartesianGrid strokeDasharray="3 3" stroke="#374151" />
+            <CartesianGrid strokeDasharray="3 3" stroke="#e5e7eb" />
             <XAxis
               dataKey="timestamp"
-              stroke="#9ca3af"
-              tick={{ fill: '#9ca3af', fontSize: 12 }}
+              stroke="#6b7280"
+              tick={{ fill: '#6b7280', fontSize: 12 }}
               tickFormatter={(value) => new Date(value).toLocaleTimeString()}
             />
-            <YAxis stroke="#9ca3af" tick={{ fill: '#9ca3af', fontSize: 12 }} />
+            <YAxis stroke="#6b7280" tick={{ fill: '#6b7280', fontSize: 12 }} />
             <Tooltip
               contentStyle={{
-                backgroundColor: '#1f2937',
-                border: '1px solid #374151',
-                borderRadius: '8px',
+                backgroundColor: '#ffffff',
+                border: '1px solid #e5e7eb',
+                borderRadius: '12px',
+                boxShadow: '0 4px 6px -1px rgb(0 0 0 / 0.1)',
               }}
-              labelStyle={{ color: '#fff' }}
+              labelStyle={{ color: '#1f2937', fontWeight: 'bold' }}
             />
             <Legend />
             <Line
               type="monotone"
               dataKey="RSRP"
               stroke={COLORS.RSRP}
-              strokeWidth={2}
+              strokeWidth={3}
               dot={false}
               name="RSRP (dBm)"
             />
@@ -97,7 +105,7 @@ export default function KPICharts() {
               type="monotone"
               dataKey="SINR"
               stroke={COLORS.SINR}
-              strokeWidth={2}
+              strokeWidth={3}
               dot={false}
               name="SINR (dB)"
             />
@@ -107,20 +115,22 @@ export default function KPICharts() {
 
       {/* Resource Utilization & Throughput */}
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-        <div className="bg-gray-800 p-4 rounded-lg">
-          <div className="flex items-center gap-2 mb-4">
-            <Activity className="w-5 h-5 text-orange-400" />
-            <h3 className="text-lg font-semibold text-white">
+        <div className="bg-white p-6 rounded-2xl shadow-xl border border-gray-200">
+          <div className="flex items-center gap-3 mb-5">
+            <div className="w-10 h-10 bg-gradient-to-br from-orange-500 to-orange-700 rounded-xl flex items-center justify-center shadow-md">
+              <Activity className="w-5 h-5 text-white" />
+            </div>
+            <h3 className="text-lg font-bold text-gray-800">
               PRB Utilization (%)
             </h3>
           </div>
-          <ResponsiveContainer width="100%" height={200}>
+          <ResponsiveContainer width="100%" height={250}>
             <LineChart data={recentData}>
-              <CartesianGrid strokeDasharray="3 3" stroke="#374151" />
+              <CartesianGrid strokeDasharray="3 3" stroke="#e5e7eb" />
               <XAxis
                 dataKey="timestamp"
-                stroke="#9ca3af"
-                tick={{ fill: '#9ca3af', fontSize: 10 }}
+                stroke="#6b7280"
+                tick={{ fill: '#6b7280', fontSize: 10 }}
                 tickFormatter={(value) =>
                   new Date(value).toLocaleTimeString([], {
                     hour: '2-digit',
@@ -129,15 +139,16 @@ export default function KPICharts() {
                 }
               />
               <YAxis
-                stroke="#9ca3af"
-                tick={{ fill: '#9ca3af', fontSize: 12 }}
+                stroke="#6b7280"
+                tick={{ fill: '#6b7280', fontSize: 12 }}
                 domain={[0, 100]}
               />
               <Tooltip
                 contentStyle={{
-                  backgroundColor: '#1f2937',
-                  border: '1px solid #374151',
-                  borderRadius: '8px',
+                  backgroundColor: '#ffffff',
+                  border: '1px solid #e5e7eb',
+                  borderRadius: '12px',
+                  boxShadow: '0 4px 6px -1px rgb(0 0 0 / 0.1)',
                 }}
               />
               <Legend />
@@ -145,7 +156,7 @@ export default function KPICharts() {
                 type="monotone"
                 dataKey="PRB_DL"
                 stroke={COLORS.PRB}
-                strokeWidth={2}
+                strokeWidth={3}
                 dot={false}
                 name="PRB DL"
               />
@@ -153,20 +164,22 @@ export default function KPICharts() {
           </ResponsiveContainer>
         </div>
 
-        <div className="bg-gray-800 p-4 rounded-lg">
-          <div className="flex items-center gap-2 mb-4">
-            <TrendingUp className="w-5 h-5 text-purple-400" />
-            <h3 className="text-lg font-semibold text-white">
+        <div className="bg-white p-6 rounded-2xl shadow-xl border border-gray-200">
+          <div className="flex items-center gap-3 mb-5">
+            <div className="w-10 h-10 bg-gradient-to-br from-purple-500 to-purple-700 rounded-xl flex items-center justify-center shadow-md">
+              <TrendingUp className="w-5 h-5 text-white" />
+            </div>
+            <h3 className="text-lg font-bold text-gray-800">
               Throughput (Mbps)
             </h3>
           </div>
-          <ResponsiveContainer width="100%" height={200}>
+          <ResponsiveContainer width="100%" height={250}>
             <LineChart data={recentData}>
-              <CartesianGrid strokeDasharray="3 3" stroke="#374151" />
+              <CartesianGrid strokeDasharray="3 3" stroke="#e5e7eb" />
               <XAxis
                 dataKey="timestamp"
-                stroke="#9ca3af"
-                tick={{ fill: '#9ca3af', fontSize: 10 }}
+                stroke="#6b7280"
+                tick={{ fill: '#6b7280', fontSize: 10 }}
                 tickFormatter={(value) =>
                   new Date(value).toLocaleTimeString([], {
                     hour: '2-digit',
@@ -174,12 +187,13 @@ export default function KPICharts() {
                   })
                 }
               />
-              <YAxis stroke="#9ca3af" tick={{ fill: '#9ca3af', fontSize: 12 }} />
+              <YAxis stroke="#6b7280" tick={{ fill: '#6b7280', fontSize: 12 }} />
               <Tooltip
                 contentStyle={{
-                  backgroundColor: '#1f2937',
-                  border: '1px solid #374151',
-                  borderRadius: '8px',
+                  backgroundColor: '#ffffff',
+                  border: '1px solid #e5e7eb',
+                  borderRadius: '12px',
+                  boxShadow: '0 4px 6px -1px rgb(0 0 0 / 0.1)',
                 }}
               />
               <Legend />
@@ -187,7 +201,7 @@ export default function KPICharts() {
                 type="monotone"
                 dataKey="throughput_DL"
                 stroke={COLORS.Throughput}
-                strokeWidth={2}
+                strokeWidth={3}
                 dot={false}
                 name="DL Throughput"
               />

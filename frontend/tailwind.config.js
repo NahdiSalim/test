@@ -7,11 +7,23 @@ export default {
   theme: {
     extend: {
       colors: {
-        critical: '#ef4444',
-        high: '#f97316',
-        medium: '#eab308',
+        primary: {
+          50: '#eff6ff',
+          100: '#dbeafe',
+          200: '#bfdbfe',
+          300: '#93c5fd',
+          400: '#60a5fa',
+          500: '#3b82f6',
+          600: '#2563eb',
+          700: '#1d4ed8',
+          800: '#1e40af',
+          900: '#1e3a8a',
+        },
+        critical: '#dc2626',
+        high: '#ea580c',
+        medium: '#f59e0b',
         low: '#3b82f6',
-        normal: '#22c55e',
+        normal: '#10b981',
       }
     },
   },

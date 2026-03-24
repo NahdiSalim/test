@@ -261,10 +261,14 @@ if __name__ == "__main__":
     print("📡 Agent 1: Chatbot Advisor (RAG)")
     print("🔍 Agent 2: Diagnostic Worker (Autonomous)\n")
     
+    # Check if we should use reload mode
+    use_reload = os.getenv("DEV_MODE", "false").lower() == "true"
+    
     uvicorn.run(
         "main:app",
         host="0.0.0.0",
         port=8000,
-        reload=True,
+        reload=use_reload,
+        reload_excludes=["../data/*", "*.db", "*.sqlite"] if use_reload else None,
         log_level="info"
     )
